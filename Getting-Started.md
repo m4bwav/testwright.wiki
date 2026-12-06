@@ -1,3 +1,10 @@
+New to this? Do these in order, skipping any you already have.
+
+1. Python 3.9 or later. Skip if `python --version` prints 3.9 or later; otherwise see [Install Python](Install-Python).
+2. The plugin, as on [Installation](Installation#add-the-plugin).
+
+Stuck? See [Troubleshooting](Troubleshooting).
+
 Ask the agent in plain words. The skill triggers on requests such as:
 
 - "what should I test in this repo"

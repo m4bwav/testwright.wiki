@@ -1,7 +1,7 @@
 ## Requirements
 
 - Claude Code.
-- Python 3.9 or later. `tw.py` imports only the standard library.
+- [Python 3.9 or later](Install-Python). `tw.py` imports only the standard library.
 - Your project's own test runner (dotnet, Vitest or Jest, pytest, Unity, a Luau runner). testwright starts it; it does not ship it.
 - Optional: [diff-cover](https://pypi.org/project/diff-cover/). When it is on the PATH, `tw.py changed` hands the work to it.
 

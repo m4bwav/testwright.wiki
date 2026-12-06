@@ -4,6 +4,8 @@ Using it
 
 - [Installation](Installation)
 - [Getting started](Getting-Started)
+- [Install Python](Install-Python)
+- [Troubleshooting](Troubleshooting)
 - [Commands](Commands)
 - [How the plan ranks files](How-The-Plan-Ranks-Files)
 - [Stacks and runners](Stacks-And-Runners)
