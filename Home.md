@@ -8,7 +8,7 @@ The script measures, and the skill tells the agent what to do with the numbers.
 
 - [Installation](Installation): add the plugin to Claude Code.
 - [Getting started](Getting-Started): the first three things to ask for.
-- [Commands](Commands): every `tw.py` command, its options and exit codes.
+- [Commands](Commands): the `tw.py` commands in use, its options and exit codes.
 - [Command list](Command-List): every command of `tw.py` 0.3.1 with its options, from the tool's own help.
 - [How the plan ranks files](How-The-Plan-Ranks-Files): the risk patterns and scoring.
 - [Stacks and runners](Stacks-And-Runners): what `detect` finds and what `run` will start.
