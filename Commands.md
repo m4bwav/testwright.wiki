@@ -129,3 +129,84 @@ Test findings: a test block with no assertion of any kind, and a test that creat
 ## plan
 
 `plan [DIR] [--top N] [--json]` ranks source files by risk, default top 15. Scoring: [How the plan ranks files](How-The-Plan-Ranks-Files).
+
+In a git repository each row also shows how many past fixes the file had and how often it changed in the last year, and both raise its score. Outside git the words rank alone, and a line on stderr says so.
+
+## suspect
+
+`suspect --cmd "pytest tests/test_x.py" [--dir D] [--top 8] [--timeout 600] [--json]` runs pytest once, records which lines each test runs, and lists the functions that failing tests run and passing ones mostly do not. It is for a test that gets a wrong value: such a test fails in the test file, so its stack trace names no line of the source.
+
+```sh
+python scripts/tw.py suspect --cmd "python -m pytest -q test_shop.py"
+```
+
+```text
+1 failing and 2 passing tests; the failing ones ran 3 functions. Read these first:
+  1.00  shop.py:5  discount  (line 7: 1 failing, 0 passing)
+  0.58  shop.py:1  parse  (line 2: 1 failing, 2 passing)
+  0.58  shop.py:11  total  (line 12: 1 failing, 2 passing)
+few passing tests to compare with, so this order says little: run more tests of the same area along
+a wrong table or pattern outside a function never shows here
+```
+
+The number in front is 1.00 when every failing test and no passing one ran the line. The order needs passing tests to compare with, so give it the tests of the whole area and not the failing one alone.
+
+- `--dir` is the folder that holds the source (default `.`). Files outside it, test files and installed packages are left out.
+- `--top 0` lists every function.
+- Nothing has to be installed next to pytest. Python scripts that a test starts are recorded too, and so are the workers of pytest-xdist.
+- From Python 3.12 on the run takes about as long as without it. On older versions a heavy suite can take ten times as long.
+- A test that never ends counts as failing. After `--timeout` seconds the run is ended with every program it started. The first line then names the test and the last new line it reached, for example `stopped after 20 s (--timeout) in tests/test_ttl.py::TTLCacheTest::test_ttl_iter_modify (last new line src/cachetools/__init__.py:69), which counts as failing`.
+- Exit code 2 when no test failed, when no pytest test ran, or when the failing tests never reached a function under `--dir`. The end of the pytest output follows.
+
+On 252 real bugs in nine Python packages, a function that the fix changed was among the first three in 52%.
+
+## shrink
+
+`shrink FILE --cmd "python app.py {}" [--match RE] [--unit auto|json|text] [--out F] [--max-runs 1000] [--timeout 60] [--json]` cuts a failing input down to the part that the failure needs. `{}` stands for the file. The original is never changed; the result goes to `FILE.shrunk.EXT` in the current folder, or to `--out`.
+
+```sh
+python scripts/tw.py shrink orders.json --cmd "python report.py {}"
+```
+
+```text
+14926 -> 54 bytes in 33 runs, no single value can go: orders.shrunk.json
+the failure held on to: exit 1, ZeroDivisionError at report.py 5
+14 smaller versions failed in another way and were not taken
+{
+ "orders": [
+  {
+   "id": 0,
+   "lines": []
+  }
+ ]
+}
+```
+
+- JSON is cut along its tree, other text by indented block, then by lines, words and characters. `--unit text` treats JSON as text.
+- A smaller version counts only when it fails like the original: same exit code, same kind of error, same line of code. When that is not the failure you mean, name it with `--match`, a regular expression for the output. The exit code is then ignored.
+- The best version so far is written after every step, so nothing is lost when you stop it.
+- The command runs dozens to hundreds of times. Never give it one that sends, pays or deletes. What a run leaves behind, such as a server, is ended before the next run.
+- When an empty file fails the same way, it says so. Then the input is not to blame, or the command is wrong.
+
+`shrink --diff GOOD [BAD] --cmd CMD [--setup CMD] [--keep PATH...] [--out PATCH] [--max-runs 200] [--timeout 600] [--dir D] [--json]` does the same for a change: it names the hunks between two versions that are enough to break GOOD. Without BAD it takes the working files, changes that are not committed included. It works in a temporary worktree and leaves yours alone.
+
+This one names the hunk that broke a test in the public package sqlparse, among all changes since its last release:
+
+```sh
+python scripts/tw.py shrink --diff 0.5.3 5ca50a2ee~1 --setup "git checkout -q 5ca50a2ee -- tests/test_split.py" --keep tests/test_split.py --cmd "python -m pytest -q tests/test_split.py::test_split_begin_transaction"
+```
+
+```text
+1 of 61 hunks (32 files) in 14 runs, no single hunk can go
+the failure held on to: exit 1, tests/test_split.py AssertionError, E       assert 1 == 4
+the rest of the change passes without them
+sqlparse/engine/statement_splitter.py
+@@ -106,9 +108,25 @@ class StatementSplitter:
+...
+```
+
+- `--setup` runs once in the worktree, for files that git ignores or for a test that GOOD does not have yet. What it changes belongs to the good version and is not blamed.
+- `--keep` names files that stay as they are in GOOD, such as a test that the change edited along.
+- When the rest of the change still fails without the first hunks, it looks for the next cause and prints each one.
+- `--out` writes the hunks as a patch. `git apply -R` with it takes them out of the change.
+- With commits in between, start with `git bisect run`: it is cheaper and more exact. `shrink --diff` is for a change with no commits inside, such as a squashed merge or uncommitted work.
