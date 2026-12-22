@@ -1,6 +1,6 @@
 <!-- wikiwright commands: written from the tool's own help. Run the command again instead of editing. -->
 
-Every command of `tw.py` 0.3.1, printed from the tool's own help.
+Every command of `tw.py` 0.4.0, printed from the tool's own help.
 
 | command | what it does |
 |---|---|
@@ -10,7 +10,7 @@ Every command of `tw.py` 0.3.1, printed from the tool's own help.
 | [`slow`](#slow) | slowest tests from reports |
 | [`changed`](#changed) | changed lines without coverage (diff-cover if installed) |
 | [`lint`](#lint) | never-failing or truthy-only asserts, mock-only tests, sleeps, vague names |
-| [`plan`](#plan) | risk-first list of source files worth testing first |
+| [`plan`](#plan) | source files worth testing first: risk words times past fixes and changes |
 | [`perf`](#perf) | compare a run's metrics JSON to a golden, append to a history file |
 | [`oldfail`](#oldfail) | prove a test fails on the old code and passes on the fix, no git stash |
 | [`newfail`](#newfail) | run a check (lint, validator, test run) at REF and on the working files, or compare two saved outputs; report only the findings the edit added |
@@ -20,6 +20,8 @@ Every command of `tw.py` 0.3.1, printed from the tool's own help.
 | [`pairwise`](#pairwise) | all-pairs case table with if/forbid constraints and a coverage check |
 | [`polluter`](#polluter) | which test leaves PATH behind (one by one), or which earlier test makes TEST fail (halving, about log2(n) runs); exit 1 found, 0 clean, 2 alone |
 | [`stress`](#stress) | run a fast solution against a trusted slow one on generated inputs, smallest sizes first; checkers tokens, exact, lines, icase, unordered, real:EPS; exit 1 with the first counterexample, 0 all agree |
+| [`shrink`](#shrink) | the smallest version of a failing input, or the hunks between two versions that are enough to break GOOD, that still fail the same way (\[--match RE\]); runs the command up to 1,000 times, 200 for a change (\[--max-runs N\]) |
+| [`suspect`](#suspect) | the functions that failing pytest tests run and passing ones mostly do not; a test that has not ended after --timeout seconds is ended and has failed |
 | [`weight`](#weight) | lines git tracks in tests, test support and implementation, and with --base the net test lines a change adds; advisory flags, exit 0 |
 | [`invented`](#invented) | random numbers returned as measurements (a stubbed latency, accuracy or coverage) in JavaScript, TypeScript and Python; exit 1 when any |
 | [`hunt`](#hunt) | bug-hunt strategy ledger: picks strategies by what found bugs in this product before (Thompson sampling), records runs, bugs and lessons |
@@ -29,7 +31,7 @@ Every command of `tw.py` 0.3.1, printed from the tool's own help.
 
 ```text
 usage: tw.py [-h]
-             {detect,parse,run,slow,changed,lint,plan,perf,oldfail,newfail,model,crap,dupes,pairwise,polluter,stress,weight,invented,hunt,serve} ...
+             {detect,parse,run,slow,changed,lint,plan,perf,oldfail,newfail,model,crap,dupes,pairwise,polluter,stress,shrink,suspect,weight,invented,hunt,serve} ...
 
 testwright CLI (standard library only).
 
@@ -44,7 +46,7 @@ Commands:
   changed COVERAGE [--base REF]
                                 changed lines without coverage (diff-cover if installed)
   lint PATH...                  never-failing or truthy-only asserts, mock-only tests, sleeps, vague names
-  plan [DIR]                    risk-first list of source files worth testing first
+  plan [DIR]                    source files worth testing first: risk words times past fixes and changes
   perf RUN --golden G [--history H] [--tolerance PCT] [--bless]
                                 compare a run's metrics JSON to a golden, append to a history file
   oldfail FILE... --cmd CMD [--base REF]
@@ -73,6 +75,13 @@ Commands:
                                 run a fast solution against a trusted slow one on generated inputs,
                                 smallest sizes first; checkers tokens, exact, lines, icase, unordered,
                                 real:EPS; exit 1 with the first counterexample, 0 all agree
+  shrink FILE --cmd "python app.py {}" | shrink --diff GOOD [BAD] --cmd CMD [--setup CMD] [--keep PATH...]
+                                the smallest version of a failing input, or the hunks between two versions
+                                that are enough to break GOOD, that still fail the same way ([--match RE]);
+                                runs the command up to 1,000 times, 200 for a change ([--max-runs N])
+  suspect --cmd "pytest tests/test_x.py" [--dir D] [--top 8] [--timeout 600] [--json]
+                                the functions that failing pytest tests run and passing ones mostly do not;
+                                a test that has not ended after --timeout seconds is ended and has failed
   weight [DIR] [--base REF] [--cap 400] [--share 50] [--top N] [--json]
                                 lines git tracks in tests, test support and implementation, and with
                                 --base the net test lines a change adds; advisory flags, exit 0
@@ -85,7 +94,7 @@ Commands:
 Exit codes: 0 ok, 1 failures/findings, 2 usage or tool error.
 
 positional arguments:
-  {detect,parse,run,slow,changed,lint,plan,perf,oldfail,newfail,model,crap,dupes,pairwise,polluter,stress,weight,invented,hunt,serve}
+  {detect,parse,run,slow,changed,lint,plan,perf,oldfail,newfail,model,crap,dupes,pairwise,polluter,stress,shrink,suspect,weight,invented,hunt,serve}
 
 options:
   -h, --help            show this help message and exit
@@ -212,7 +221,7 @@ options:
 
 ## plan
 
-Risk-first list of source files worth testing first
+Source files worth testing first: risk words times past fixes and changes
 
 <details><summary>Usage and options</summary>
 
@@ -432,6 +441,58 @@ options:
   --check CHECK
   --timeout TIMEOUT
   --save SAVE
+  --json
+```
+
+</details>
+
+## shrink
+
+The smallest version of a failing input, or the hunks between two versions that are enough to break GOOD, that still fail the same way (\[--match RE\]); runs the command up to 1,000 times, 200 for a change (\[--max-runs N\])
+
+<details><summary>Usage and options</summary>
+
+```text
+usage: tw.py shrink [-h] --cmd TEST_CMD [--diff REF [REF ...]] [--match MATCH] [--out OUT]
+                    [--unit {auto,json,text}] [--setup SETUP] [--keep KEEP [KEEP ...]]
+                    [--max-runs MAX_RUNS] [--timeout TIMEOUT] [--dir DIR] [--json]
+                    [file]
+
+positional arguments:
+  file
+
+options:
+  -h, --help            show this help message and exit
+  --cmd TEST_CMD
+  --diff REF [REF ...]
+  --match MATCH
+  --out OUT
+  --unit {auto,json,text}
+  --setup SETUP
+  --keep KEEP [KEEP ...]
+  --max-runs MAX_RUNS
+  --timeout TIMEOUT
+  --dir DIR
+  --json
+```
+
+</details>
+
+## suspect
+
+The functions that failing pytest tests run and passing ones mostly do not; a test that has not ended after --timeout seconds is ended and has failed
+
+<details><summary>Usage and options</summary>
+
+```text
+usage: tw.py suspect [-h] --cmd TEST_CMD [--dir DIR] [--top TOP] [--timeout TIMEOUT] [--json]
+
+options:
+  -h, --help         show this help message and exit
+  --cmd TEST_CMD
+  --dir DIR
+  --top TOP
+  --timeout TIMEOUT
   --json
 ```
 
