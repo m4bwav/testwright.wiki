@@ -1,6 +1,6 @@
 <!-- wikiwright commands: written from the tool's own help. Run the command again instead of editing. -->
 
-Every command of `tw.py` 0.5.0, printed from the tool's own help.
+Every command of `tw.py` 0.6.0, printed from the tool's own help.
 
 | command | what it does |
 |---|---|
@@ -9,9 +9,9 @@ Every command of `tw.py` 0.5.0, printed from the tool's own help.
 | [`run`](#run) | run the detected suite with report flags, parse, rerun failures |
 | [`slow`](#slow) | slowest tests from reports |
 | [`changed`](#changed) | changed lines without coverage (diff-cover if installed) |
-| [`lint`](#lint) | never-failing or truthy-only asserts, mock-only tests, sleeps, vague names |
+| [`lint`](#lint) | never-failing or truthy-only asserts, mock-only tests, sleeps, vague names, Python objects built with the constructor skipped |
 | [`plan`](#plan) | source files worth testing first: risk words times past fixes and changes |
-| [`perf`](#perf) | compare a run's metrics JSON to a golden, append to a history file |
+| [`perf`](#perf) | is it slower? runs CMD in turn in the old version (a worktree at REF) and here, until the noise allows an answer; times CMD, or reads the metrics JSON it writes to {}; exit 1 slower, 0 not, 2 unsure, with the number of runs that would settle it; --setup fetches what git ignores into the worktree, such as installed packages |
 | [`oldfail`](#oldfail) | prove a test fails on the old code and passes on the fix, no git stash |
 | [`newfail`](#newfail) | run a check (lint, validator, test run) at REF and on the working files, or compare two saved outputs; report only the findings the edit added |
 | [`model`](#model) | walk every state of a guard/effect table: deadlocks, actions that never fire, the shortest path to each broken rule, a Mermaid state chart; --mutants drops each guard part and effect and names rules no drop breaks |
@@ -24,15 +24,17 @@ Every command of `tw.py` 0.5.0, printed from the tool's own help.
 | [`bisect`](#bisect) | \[--match RE\] \[--dir D\] \[--timeout 600\] \[--json\] the commit that broke a test, without a version known to pass: a temporary worktree goes back in time, and the tests that --cmd or --bring names come along as they are now; --setup runs in each checkout (installed packages); exit 1 when it is not sure |
 | [`suspect`](#suspect) | the functions that failing pytest tests run and passing ones mostly do not; a test that has not ended after --timeout seconds is ended and has failed |
 | [`weight`](#weight) | lines git tracks in tests, test support and implementation, and with --base the net test lines a change adds; advisory flags, exit 0 |
+| [`spec`](#spec) | what a function is for, without its body: signature, documentation, class, callers; write tests from this, because tests written from the body copy its bugs |
+| [`badmodel`](#badmodel) | stand in for the language model CMD asks (Ollama, OpenAI, Anthropic, or a program such as claude with --cli), answer badly 12 to 17 ways, and list the replies that it takes for a yes; exit 1 when any, 2 when its output is neither yes nor no |
 | [`invented`](#invented) | random numbers returned as measurements (a stubbed latency, accuracy or coverage) in JavaScript, TypeScript and Python; exit 1 when any |
 | [`hunt`](#hunt) | bug-hunt strategy ledger: picks strategies by what found bugs in this product before (Thompson sampling), records runs, bugs and lessons |
-| [`serve`](#serve) | start servers, wait for their ports, run COMMAND, kill the server process trees, exit with COMMAND's code (2 if a port never opens) |
+| [`serve`](#serve) | start servers (exit 2 if a port is already in use), wait for their ports, run COMMAND, kill the server process trees, exit with COMMAND's code (2 if a port never opens) |
 
 ## Options for every command
 
 ```text
 usage: tw.py [-h]
-             {detect,parse,run,slow,changed,lint,plan,perf,oldfail,newfail,model,crap,dupes,pairwise,polluter,stress,shrink,bisect,suspect,weight,invented,hunt,serve} ...
+             {detect,parse,run,slow,changed,lint,plan,perf,oldfail,newfail,model,crap,dupes,pairwise,polluter,stress,shrink,bisect,suspect,weight,spec,badmodel,invented,hunt,serve} ...
 
 testwright CLI (standard library only).
 
@@ -46,10 +48,16 @@ Commands:
   slow FILE... [--top N]        slowest tests from reports
   changed COVERAGE [--base REF]
                                 changed lines without coverage (diff-cover if installed)
-  lint PATH...                  never-failing or truthy-only asserts, mock-only tests, sleeps, vague names
+  lint PATH...                  never-failing or truthy-only asserts, mock-only tests, sleeps, vague names,
+                                Python objects built with the constructor skipped
   plan [DIR]                    source files worth testing first: risk words times past fixes and changes
-  perf RUN --golden G [--history H] [--tolerance PCT] [--bless]
-                                compare a run's metrics JSON to a golden, append to a history file
+  perf --cmd CMD (--base REF [--setup CMD] | --against CMD) [--tolerance 10] [--max-runs 30] [--timeout 600]
+                                is it slower? runs CMD in turn in the old version (a worktree at REF) and here, until
+                                the noise allows an answer; times CMD, or reads the metrics JSON it writes to {};
+                                exit 1 slower, 0 not, 2 unsure, with the number of runs that would settle it;
+                                --setup fetches what git ignores into the worktree, such as installed packages
+  perf RUN... --golden G [--history H] [--tolerance PCT] [--bless]
+                                compare the metrics JSON of one or more runs to a golden, append to a history file
   oldfail FILE... --cmd CMD [--base REF]
                                 prove a test fails on the old code and passes on the fix, no git stash
   oldfail --restore [--dir D]   put the files back after an oldfail that was killed halfway
@@ -64,7 +72,8 @@ Commands:
   dupes [PATHS] [--threshold 0.82] [--min-lines 4] [--json]
                                 near-duplicate Python functions by structural Jaccard
   serve --server CMD --port N [--server CMD --port N ...] [--timeout S] -- COMMAND...
-                                start servers, wait for their ports, run COMMAND, kill the server
+                                start servers (exit 2 if a port is already in use), wait for
+                                their ports, run COMMAND, kill the server
                                 process trees, exit with COMMAND's code (2 if a port never opens)
   newfail --cmd CMD [--base REF] [--match RE] | newfail --before F --after F
                                 run a check (lint, validator, test run) at REF and on the working files,
@@ -91,16 +100,23 @@ Commands:
   weight [DIR] [--base REF] [--cap 400] [--share 50] [--top N] [--json]
                                 lines git tracks in tests, test support and implementation, and with
                                 --base the net test lines a change adds; advisory flags, exit 0
+  spec FILE::NAME... [--callers 12] [--json]
+                                what a function is for, without its body: signature, documentation, class, callers;
+                                write tests from this, because tests written from the body copy its bugs
+  badmodel --cmd CMD --yes REPLY [--no REPLY] [--acts RE] [--cli NAME] [--env NAME] [--only CASE...] [--json]
+                                stand in for the language model CMD asks (Ollama, OpenAI, Anthropic, or a program
+                                such as claude with --cli), answer badly 12 to 17 ways, and list the replies that
+                                it takes for a yes; exit 1 when any, 2 when its output is neither yes nor no
   invented PATH... [--all] [--mixed] [--json]
                                 random numbers returned as measurements (a stubbed latency, accuracy or
                                 coverage) in JavaScript, TypeScript and Python; exit 1 when any
   hunt init|pick|record|variant|report|catalog [--ledger F]
                                 bug-hunt strategy ledger: picks strategies by what found bugs in this
                                 product before (Thompson sampling), records runs, bugs and lessons
-Exit codes: 0 ok, 1 failures/findings, 2 usage or tool error.
+Exit codes: 0 ok, 1 failures/findings, 2 usage or tool error, or no answer possible.
 
 positional arguments:
-  {detect,parse,run,slow,changed,lint,plan,perf,oldfail,newfail,model,crap,dupes,pairwise,polluter,stress,shrink,bisect,suspect,weight,invented,hunt,serve}
+  {detect,parse,run,slow,changed,lint,plan,perf,oldfail,newfail,model,crap,dupes,pairwise,polluter,stress,shrink,bisect,suspect,weight,spec,badmodel,invented,hunt,serve}
 
 options:
   -h, --help            show this help message and exit
@@ -208,7 +224,7 @@ options:
 
 ## lint
 
-Never-failing or truthy-only asserts, mock-only tests, sleeps, vague names
+Never-failing or truthy-only asserts, mock-only tests, sleeps, vague names, Python objects built with the constructor skipped
 
 <details><summary>Usage and options</summary>
 
@@ -247,14 +263,15 @@ options:
 
 ## perf
 
-Compare a run's metrics JSON to a golden, append to a history file
+Is it slower? runs CMD in turn in the old version (a worktree at REF) and here, until the noise allows an answer; times CMD, or reads the metrics JSON it writes to {}; exit 1 slower, 0 not, 2 unsure, with the number of runs that would settle it; --setup fetches what git ignores into the worktree, such as installed packages
 
 <details><summary>Usage and options</summary>
 
 ```text
-usage: tw.py perf [-h] --golden GOLDEN [--history HISTORY] [--tolerance TOLERANCE] [--bless]
-                  [--json]
-                  run
+usage: tw.py perf [-h] [--golden GOLDEN] [--cmd TEST_CMD] [--base BASE] [--against AGAINST]
+                  [--setup SETUP] [--dir DIR] [--max-runs MAX_RUNS] [--timeout TIMEOUT]
+                  [--history HISTORY] [--tolerance TOLERANCE] [--bless] [--json]
+                  [run ...]
 
 positional arguments:
   run
@@ -262,6 +279,13 @@ positional arguments:
 options:
   -h, --help            show this help message and exit
   --golden GOLDEN
+  --cmd TEST_CMD
+  --base BASE
+  --against AGAINST
+  --setup SETUP
+  --dir DIR
+  --max-runs MAX_RUNS
+  --timeout TIMEOUT
   --history HISTORY
   --tolerance TOLERANCE
   --bless
@@ -552,6 +576,54 @@ options:
 
 </details>
 
+## spec
+
+What a function is for, without its body: signature, documentation, class, callers; write tests from this, because tests written from the body copy its bugs
+
+<details><summary>Usage and options</summary>
+
+```text
+usage: tw.py spec [-h] [--callers CALLERS] [--json] FILE::NAME [FILE::NAME ...]
+
+positional arguments:
+  FILE::NAME
+
+options:
+  -h, --help         show this help message and exit
+  --callers CALLERS
+  --json
+```
+
+</details>
+
+## badmodel
+
+Stand in for the language model CMD asks (Ollama, OpenAI, Anthropic, or a program such as claude with --cli), answer badly 12 to 17 ways, and list the replies that it takes for a yes; exit 1 when any, 2 when its output is neither yes nor no
+
+<details><summary>Usage and options</summary>
+
+```text
+usage: tw.py badmodel [-h] --cmd TEST_CMD --yes YES [--no NO] [--acts ACTS] [--env ENV]
+                      [--cli CLI] [--model MODEL] [--only ONLY [ONLY ...]] [--dir DIR]
+                      [--timeout TIMEOUT] [--json]
+
+options:
+  -h, --help            show this help message and exit
+  --cmd TEST_CMD
+  --yes YES
+  --no NO
+  --acts ACTS
+  --env ENV
+  --cli CLI
+  --model MODEL
+  --only ONLY [ONLY ...]
+  --dir DIR
+  --timeout TIMEOUT
+  --json
+```
+
+</details>
+
 ## invented
 
 Random numbers returned as measurements (a stubbed latency, accuracy or coverage) in JavaScript, TypeScript and Python; exit 1 when any
@@ -610,7 +682,7 @@ options:
 
 ## serve
 
-Start servers, wait for their ports, run COMMAND, kill the server process trees, exit with COMMAND's code (2 if a port never opens)
+Start servers (exit 2 if a port is already in use), wait for their ports, run COMMAND, kill the server process trees, exit with COMMAND's code (2 if a port never opens)
 
 <details><summary>Usage and options</summary>
 

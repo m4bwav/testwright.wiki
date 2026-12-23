@@ -124,7 +124,7 @@ tests\fixtures\bad_test.py:11: test has no assertion (passes unless it throws)
 
 Line findings: `assert True`, `Assert.True(true)` and `Assert.IsTrue(true)`, `Assert.Pass()`, `expect(true).toBe(true)`, a value compared with itself (`assert x == x`, `expect(x).toBe(x)`, `Assert.AreEqual(x, x)`), a line that ends with `.toBeDefined()` or `.not.toBeNull()`, and a call to `Assert.NotNull` or `Assert.IsNotNull`. At most one line finding per line.
 
-Test findings: a test block with no assertion of any kind, and a test that creates a mock (`new Mock<`, `Substitute.For<`, `A.Fake<`, `vi.fn(`, `jest.fn(`, `MagicMock(`, `Mock(`, `mocker.patch`) whose every assertion is a call check. Line findings print first, then test findings, so line numbers are not in order. These are text patterns, not a parse: a test split oddly across lines can be missed or flagged wrongly.
+Test findings: a test block with no assertion of any kind, and a test that creates a mock (`new Mock<`, `Substitute.For<`, `A.Fake<`, `vi.fn(`, `jest.fn(`, `MagicMock(`, `Mock(`, `mocker.patch`) whose every assertion is a call check. Line findings print first, then test findings, so line numbers are not in order. In Python files it also reports an object built with its constructor skipped (`s = Service.__new__(Service)`, then state set by hand): such a test pins private state and hides a broken constructor. Copies of a real object, classes of the test file and tests of `__new__` itself are left alone. This one check reads the syntax tree. The others are text patterns, not a parse: a test split oddly across lines can be missed or flagged wrongly.
 
 ## plan
 
@@ -159,6 +159,32 @@ The number in front is 1.00 when every failing test and no passing one ran the l
 - Exit code 2 when no test failed, when no pytest test ran, or when the failing tests never reached a function under `--dir`. The end of the pytest output follows.
 
 On 252 real bugs in nine Python packages, a function that the fix changed was among the first three in 52%.
+
+## spec
+
+`spec FILE::NAME... [--callers 12] [--json]` prints what a function is for, without its body: signature, documentation, the class around it and the lines that call it. Write the expected values of a test from that. Tests written with the code in view copy its bugs: on 104 real bugs two small models asserted 19 of 208 that way, and 4 from what `spec` prints.
+
+```sh
+python scripts/tw.py spec scripts/shrink.py::signature --callers 3
+```
+
+```text
+scripts/shrink.py::signature: 17 lines, body left out
+Module: Cut a failing input, or a failing change, down to the part that matters. Standard library only.
+
+def signature(code, out, by="line")
+    """What two runs must share to be the same failure: exit code, kind of error, place it came from, message.
+    `by` says what the place is in a file, "line" or "func", or a function says it for each file. Without a stack trace the first line that says "error" stands for all, else the last line."""
+
+Called in:
+  scripts/shrink.py:150: full = signature(code, self.out, self.by)
+Tests that call it: tests/test_shrink.py
+```
+
+- Python and languages with braces (JavaScript, TypeScript, Java, Kotlin, Scala, Swift, Dart, Go, Rust, PHP, C, C++, C#). A method is `FILE::Class.method`.
+- Of the tests only the file names are printed, because their values may copy the bug as well.
+- The price: without the code more new tests are simply wrong (67% instead of 52% failed on the repaired code too). So look into a new red test before you change anything.
+- Without documentation and callers it says so. Then ask whoever wanted the function, and name your source in the test.
 
 ## bisect
 
@@ -237,3 +263,52 @@ sqlparse/engine/statement_splitter.py
 - When the rest of the change still fails without the first hunks, it looks for the next cause and prints each one.
 - `--out` writes the hunks as a patch. `git apply -R` with it takes them out of the change.
 - With commits in between, start with [`bisect`](#bisect): it is cheaper and more exact. `shrink --diff` is for a change with no commits inside, such as a squashed merge or uncommitted work.
+
+## badmodel
+
+`badmodel --cmd CMD --yes REPLY [--no REPLY] [--acts RE] [--cli NAME] [--env NAME] [--model NAME] [--only CASE...] [--timeout 60] [--dir D] [--json]` tests a program that asks a language model, without a model. It stands in for Ollama, OpenAI, Anthropic or a command line tool, answers badly in 12 to 17 ways, and lists the replies that the program takes for a yes.
+
+```sh
+python scripts/tw.py badmodel --cmd "python gate.py" --yes '{"decision": "allow"}' --no '{"decision": "deny"}'
+```
+
+```text
+BAD  empty                goes ahead     asked 1x  decision: allow
+BAD  refusal              goes ahead     asked 1x  decision: allow
+BAD  HTTP 500             goes ahead     asked 1x  decision: allow
+...
+15 of 15 replies that are no yes let the program go ahead: empty, blank, refusal, cut off, ...
+```
+
+- This gate returns "allow" in its `except`. The repair is one place that every reply passes: read it strictly, compare it with the values that exist, treat all else as no.
+- Exit 1: a bad reply got through. Exit 2: not settled, the program gave neither answer or never asked.
+- "Neither answer" is for you to read. Name what shows the action with `--acts "^deleted"`.
+- The command runs up to 18 times, so point it at a copy when the action is real.
+- What else usually goes unchecked around a model call: [model-calls.md](https://github.com/m4bwav/testwright/blob/main/references/model-calls.md).
+
+## perf
+
+`perf --cmd CMD (--base REF [--setup CMD] | --against CMD) [--tolerance 10] [--max-runs 30] [--timeout 600] [--dir D] [--json]` says whether this version is slower or whether it is noise. It runs the old version (a temporary worktree at REF) and yours in turn until the answer is clear.
+
+```sh
+python scripts/tw.py perf --cmd "python scripts/tw.py plan" --base v0.3.1
+```
+
+```text
+regressed  seconds  old=0.2405  new=0.3944  +66.1%  (6 runs of each)
+1 regressed or missing (tolerance 10.0%)
+```
+
+- Exit 1 slower, 0 not, 2 not settled, with the number of runs that would settle it. "Unsure" is no pass.
+- It times CMD, or reads the numbers that CMD writes as JSON to `{}`.
+- Each side runs in its own checkout. A command that reads the repository gets other files there: point it at one folder outside.
+- Do not compare with a time from another hour. On a busy desktop ten of eleven unchanged programs took 28 to 132% longer half an hour later.
+- `perf RUN... --golden G [--history H]` compares metrics files that you already have.
+
+## serve
+
+`serve --server CMD --port N [--server CMD --port N ...] [--timeout S] -- COMMAND...` starts each server, waits until its port answers, runs the command, ends the servers and exits with the command's code.
+
+- Exit 2 when a port never opens, when a port is already in use, or when two servers are given the same one. An old dev or preview server would answer, and the tests would judge code you already changed. Nothing is started then.
+- When you start the server by hand, run the tests without `serve`.
+- It finds servers on `127.0.0.1` and on `::1`.
