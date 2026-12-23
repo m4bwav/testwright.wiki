@@ -1,6 +1,6 @@
 <!-- wikiwright commands: written from the tool's own help. Run the command again instead of editing. -->
 
-Every command of `tw.py` 0.4.0, printed from the tool's own help.
+Every command of `tw.py` 0.5.0, printed from the tool's own help.
 
 | command | what it does |
 |---|---|
@@ -21,6 +21,7 @@ Every command of `tw.py` 0.4.0, printed from the tool's own help.
 | [`polluter`](#polluter) | which test leaves PATH behind (one by one), or which earlier test makes TEST fail (halving, about log2(n) runs); exit 1 found, 0 clean, 2 alone |
 | [`stress`](#stress) | run a fast solution against a trusted slow one on generated inputs, smallest sizes first; checkers tokens, exact, lines, icase, unordered, real:EPS; exit 1 with the first counterexample, 0 all agree |
 | [`shrink`](#shrink) | the smallest version of a failing input, or the hunks between two versions that are enough to break GOOD, that still fail the same way (\[--match RE\]); runs the command up to 1,000 times, 200 for a change (\[--max-runs N\]) |
+| [`bisect`](#bisect) | \[--match RE\] \[--dir D\] \[--timeout 600\] \[--json\] the commit that broke a test, without a version known to pass: a temporary worktree goes back in time, and the tests that --cmd or --bring names come along as they are now; --setup runs in each checkout (installed packages); exit 1 when it is not sure |
 | [`suspect`](#suspect) | the functions that failing pytest tests run and passing ones mostly do not; a test that has not ended after --timeout seconds is ended and has failed |
 | [`weight`](#weight) | lines git tracks in tests, test support and implementation, and with --base the net test lines a change adds; advisory flags, exit 0 |
 | [`invented`](#invented) | random numbers returned as measurements (a stubbed latency, accuracy or coverage) in JavaScript, TypeScript and Python; exit 1 when any |
@@ -31,7 +32,7 @@ Every command of `tw.py` 0.4.0, printed from the tool's own help.
 
 ```text
 usage: tw.py [-h]
-             {detect,parse,run,slow,changed,lint,plan,perf,oldfail,newfail,model,crap,dupes,pairwise,polluter,stress,shrink,suspect,weight,invented,hunt,serve} ...
+             {detect,parse,run,slow,changed,lint,plan,perf,oldfail,newfail,model,crap,dupes,pairwise,polluter,stress,shrink,bisect,suspect,weight,invented,hunt,serve} ...
 
 testwright CLI (standard library only).
 
@@ -79,6 +80,11 @@ Commands:
                                 the smallest version of a failing input, or the hunks between two versions
                                 that are enough to break GOOD, that still fail the same way ([--match RE]);
                                 runs the command up to 1,000 times, 200 for a change ([--max-runs N])
+  bisect --cmd "pytest tests/test_x.py::test_y" [--good REF] [--bad REF] [--bring PATH...] [--setup CMD]
+         [--match RE] [--dir D] [--timeout 600] [--json]
+                                the commit that broke a test, without a version known to pass: a temporary worktree
+                                goes back in time, and the tests that --cmd or --bring names come along as they are
+                                now; --setup runs in each checkout (installed packages); exit 1 when it is not sure
   suspect --cmd "pytest tests/test_x.py" [--dir D] [--top 8] [--timeout 600] [--json]
                                 the functions that failing pytest tests run and passing ones mostly do not;
                                 a test that has not ended after --timeout seconds is ended and has failed
@@ -94,7 +100,7 @@ Commands:
 Exit codes: 0 ok, 1 failures/findings, 2 usage or tool error.
 
 positional arguments:
-  {detect,parse,run,slow,changed,lint,plan,perf,oldfail,newfail,model,crap,dupes,pairwise,polluter,stress,shrink,suspect,weight,invented,hunt,serve}
+  {detect,parse,run,slow,changed,lint,plan,perf,oldfail,newfail,model,crap,dupes,pairwise,polluter,stress,shrink,bisect,suspect,weight,invented,hunt,serve}
 
 options:
   -h, --help            show this help message and exit
@@ -473,6 +479,31 @@ options:
   --max-runs MAX_RUNS
   --timeout TIMEOUT
   --dir DIR
+  --json
+```
+
+</details>
+
+## bisect
+
+\[--match RE\] \[--dir D\] \[--timeout 600\] \[--json\] the commit that broke a test, without a version known to pass: a temporary worktree goes back in time, and the tests that --cmd or --bring names come along as they are now; --setup runs in each checkout (installed packages); exit 1 when it is not sure
+
+<details><summary>Usage and options</summary>
+
+```text
+usage: tw.py bisect [-h] --cmd TEST_CMD [--good GOOD] [--bad BAD] [--bring BRING [BRING ...]]
+                    [--setup SETUP] [--match MATCH] [--dir DIR] [--timeout TIMEOUT] [--json]
+
+options:
+  -h, --help            show this help message and exit
+  --cmd TEST_CMD
+  --good GOOD
+  --bad BAD
+  --bring BRING [BRING ...]
+  --setup SETUP
+  --match MATCH
+  --dir DIR
+  --timeout TIMEOUT
   --json
 ```
 

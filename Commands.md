@@ -160,6 +160,33 @@ The number in front is 1.00 when every failing test and no passing one ran the l
 
 On 252 real bugs in nine Python packages, a function that the fix changed was among the first three in 52%.
 
+## bisect
+
+`bisect --cmd "pytest tests/test_x.py::test_y" [--good REF] [--bad REF] [--bring PATH...] [--setup CMD] [--match RE] [--dir D] [--timeout 600] [--json]` names the commit that broke a test. No version that passes has to be known. It works in a temporary worktree and leaves yours alone.
+
+This one names the commit that broke a test in the public package sqlparse. The test came with the repair, a day after the bug, so the guilty commit does not have it:
+
+```sh
+python scripts/tw.py bisect --cmd "python -m pytest -q tests/test_split.py::test_split_begin_transaction"
+```
+
+```text
+1a3bfbd50b  2025-11-28  Fix handling of semicolons inside BEGIN...END blocks (fixes #809).
+passes before it (e92a032c81, run twice), fails like now there and in 2 later versions tried: exit 1, tests/test_split.py 266
+When this commit does not explain the failure, the test was repaired and broken again since: give a newer version that passes with --good.
+3 files: CHANGELOG, sqlparse/engine/statement_splitter.py, tests/test_split.py
+9 runs, each with these as they are now: tests/test_split.py
+```
+
+- Plain `git bisect run` blames a wrong commit when the test is newer than the bug: older commits do not have the test, and "not found" counts as failing. `bisect` takes the tests that `--cmd` names along, as they are now. Name others with `--bring`.
+- A commit counts only when it fails like today: same exit code, same kind of error, same place. `--match` names the failure by its message instead.
+- Without `--good` it goes back in growing steps, because bugs are mostly young. With `--good` git halves what lies in between, which takes a few runs less.
+- A test that needs other new files, such as a helper module, needs them in the old checkouts too: `--bring tests`.
+- It can jump over a time in which the test was repaired. When the named commit does not explain the failure, give a newer version that passes with `--good`.
+- `--setup` runs in every checkout, for what git ignores: `npm ci`, a build, a linked folder with packages. A commit where it fails is not blamed.
+- NOT SURE and exit code 1 mean: it never worked, it broke twice in two ways, or no version that was tried passes. The lines below say which.
+- A `git bisect` of your own that is still open is neither used nor changed.
+
 ## shrink
 
 `shrink FILE --cmd "python app.py {}" [--match RE] [--unit auto|json|text] [--out F] [--max-runs 1000] [--timeout 60] [--json]` cuts a failing input down to the part that the failure needs. `{}` stands for the file. The original is never changed; the result goes to `FILE.shrunk.EXT` in the current folder, or to `--out`.
@@ -209,4 +236,4 @@ sqlparse/engine/statement_splitter.py
 - `--keep` names files that stay as they are in GOOD, such as a test that the change edited along.
 - When the rest of the change still fails without the first hunks, it looks for the next cause and prints each one.
 - `--out` writes the hunks as a patch. `git apply -R` with it takes them out of the change.
-- With commits in between, start with `git bisect run`: it is cheaper and more exact. `shrink --diff` is for a change with no commits inside, such as a squashed merge or uncommitted work.
+- With commits in between, start with [`bisect`](#bisect): it is cheaper and more exact. `shrink --diff` is for a change with no commits inside, such as a squashed merge or uncommitted work.

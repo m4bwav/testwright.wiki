@@ -1,5 +1,6 @@
 | Version | Date | Notes |
 |---|---|---|
+| 0.5.0 | 2026-12-22 | [bisect](Commands#bisect) names the commit that broke a test, without a version known to pass. |
 | 0.4.0 | 2026-12-22 | [suspect](Commands#suspect) and [shrink](Commands#shrink). `plan` counts past fixes and recent changes, so its order and scores differ from 0.3.0 in a git repository. |
 | 0.3.1 | 2026-12-22 | `--help` explains every command; `parse --before` tells a repaired test from a deleted or skipped one; `oldfail --restore` brings your files back after a killed run. |
 | 0.3.0 | 2026-12-22 | `invented` finds random numbers returned as measurements; `model --mutants` names the rules that cannot fail. |
